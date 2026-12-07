@@ -19,14 +19,19 @@ const resumeSchema = new mongoose.Schema(
             required: true
         },
 
-        filePath: {
+        cloudinaryPublicId: {
+            type: String,
+            required: true
+        },
+
+        fileUrl: {
             type: String,
             required: true
         },
 
         extractedText: {
             type: String,
-            required: true
+            default: ""
         },
 
         totalPages: {
@@ -40,5 +45,3 @@ const resumeSchema = new mongoose.Schema(
 );
 
 module.exports = mongoose.model("Resume", resumeSchema);
-
-
