@@ -1,4 +1,4 @@
-const fs = require("fs");
+
 const { PDFParse } = require("pdf-parse");
 const express = require("express");
 const router = express.Router();
@@ -9,7 +9,8 @@ const { analyzeResume } = require("../services/aiService");
 const cloudinary = require("../config/cloudinary");
 const { Readable } = require("stream");
 
-// Upload Resume to Cloudinary
+
+// Upload Resume to Cloudinary and save details in MongoDB
 router.post(
     "/upload",
     authMiddleware,
@@ -25,12 +26,14 @@ router.post(
             const uniqueName =
                 Date.now() + "-" + Math.round(Math.random() * 1E9);
 
+            // Upload PDF to Cloudinary
             const result = await new Promise((resolve, reject) => {
                 const stream = cloudinary.uploader.upload_stream(
                     {
                         folder: "resumeiq/resumes",
-                        public_id: uniqueName,
-                        resource_type: "raw"
+                        public_id: uniqueName + ".pdf",
+                        resource_type: "raw",
+                        type: "authenticated"
                     },
                     (error, result) => {
                         if (error) {
@@ -44,19 +47,30 @@ router.post(
                 Readable.from(req.file.buffer).pipe(stream);
             });
 
+            // Save resume details in MongoDB Atlas
+            const savedResume = await Resume.create({
+                userId: req.user.userId,
+                originalName: req.file.originalname,
+                filename: uniqueName + ".pdf",
+                cloudinaryPublicId: result.public_id,
+                fileUrl: result.secure_url,
+                extractedText: "",
+                totalPages: 0
+            });
+
             return res.status(201).json({
-                message: "Resume uploaded successfully to Cloudinary",
-                file: {
-                    originalName: req.file.originalname,
-                    filename: result.public_id.split("/").pop(),
-                    cloudinaryPublicId: result.public_id,
-                    fileUrl: result.secure_url,
-                    size: result.bytes
+                message: "Resume uploaded and saved successfully",
+                resume: {
+                    resumeId: savedResume._id,
+                    originalName: savedResume.originalName,
+                    filename: savedResume.filename,
+                    cloudinaryPublicId: savedResume.cloudinaryPublicId,
+                    fileUrl: savedResume.fileUrl
                 }
             });
 
         } catch (error) {
-            console.error("Cloudinary upload error:", error);
+            console.error("Resume upload error:", error);
 
             return res.status(500).json({
                 message: "Resume upload failed"
@@ -65,7 +79,9 @@ router.post(
     }
 );
 
+
 // Extract Text from Uploaded PDF
+
 
 router.post(
     "/extract/:filename",
@@ -74,41 +90,60 @@ router.post(
         let parser;
 
         try {
-            const filePath = require("path").join(
-                __dirname,
-                "../uploads/resumes",
-                req.params.filename
-            );
+            // Find resume in MongoDB
+            const resume = await Resume.findOne({
+                filename: req.params.filename,
+                userId: req.user.userId
+            });
 
-            if (!fs.existsSync(filePath)) {
+            if (!resume) {
                 return res.status(404).json({
-                    message: "Resume file not found"
+                    message: "Resume not found"
                 });
             }
 
-            const dataBuffer = fs.readFileSync(filePath);
+            // Generate temporary authenticated download URL
+            const downloadUrl = cloudinary.utils.private_download_url(
+                resume.cloudinaryPublicId,
+                "pdf",
+                {
+                    resource_type: "raw",
+                    type: "authenticated",
+                    expires_at: Math.floor(Date.now() / 1000) + 60
+                }
+            );
 
+            // Download PDF from Cloudinary
+            const response = await fetch(downloadUrl);
+
+            if (!response.ok) {
+                throw new Error("Failed to download PDF from Cloudinary");
+            }
+
+            const dataBuffer = Buffer.from(
+                await response.arrayBuffer()
+            );
+
+            // Extract PDF text
             parser = new PDFParse({
                 data: dataBuffer
             });
 
             const pdfData = await parser.getText();
-            
-            const savedResume = await Resume.create({
-                userId: req.user.userId,
-                originalName: req.params.filename,
-                filename: req.params.filename,
-                filePath: filePath,
-                extractedText: pdfData.text,
-                totalPages: pdfData.pages.length
-            });
+
+            // Update existing MongoDB document
+            resume.extractedText = pdfData.text;
+            resume.totalPages = pdfData.pages.length;
+
+            await resume.save();
 
             return res.status(200).json({
                 message: "PDF text extracted and saved successfully",
-                resumeId: savedResume._id,
+                resumeId: resume._id,
                 totalPages: pdfData.pages.length,
                 extractedText: pdfData.text
             });
+
         } catch (error) {
             console.error("PDF extraction error:", error);
 
@@ -124,8 +159,6 @@ router.post(
     }
 );
 
-
- 
 // Analyze Resume using Gemini AI
 
 router.post(
