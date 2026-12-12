@@ -187,6 +187,9 @@ router.post(
                 resume.extractedText
             );
 
+            resume.analysis = analysis;
+            await resume.save();
+
             return res.status(200).json({
                 message: "Resume analyzed successfully",
                 resumeId: resume._id,
@@ -204,7 +207,63 @@ router.post(
     }
 );
 
+// Get all resumes of logged-in user
+router.get("/my-resumes", authMiddleware, async (req, res) => {
+    try {
+        const resumes = await Resume.find({
+            userId: req.user.userId
+        }).sort({ createdAt: -1 });
 
+        return res.status(200).json({
+            message: "Resumes fetched successfully",
+            resumes
+        });
+
+    } catch (error) {
+        console.error("Fetch resumes error:", error);
+
+        return res.status(500).json({
+            message: "Failed to fetch resumes"
+        });
+    }
+});
+
+// Delete resume from Cloudinary and MongoDB
+router.delete("/:id", authMiddleware, async (req, res) => {
+    try {
+        const resume = await Resume.findOne({
+            _id: req.params.id,
+            userId: req.user.userId
+        });
+
+        if (!resume) {
+            return res.status(404).json({
+                message: "Resume not found"
+            });
+        }
+
+        await cloudinary.uploader.destroy(
+            resume.cloudinaryPublicId,
+            {
+                resource_type: "raw",
+                type: "authenticated"
+            }
+        );
+
+        await Resume.findByIdAndDelete(resume._id);
+
+        return res.status(200).json({
+            message: "Resume deleted successfully"
+        });
+
+    } catch (error) {
+        console.error("Delete resume error:", error);
+
+        return res.status(500).json({
+            message: "Failed to delete resume"
+        });
+    }
+});
 module.exports = router;
 
 

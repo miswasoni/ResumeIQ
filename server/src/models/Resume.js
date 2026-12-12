@@ -37,6 +37,10 @@ const resumeSchema = new mongoose.Schema(
         totalPages: {
             type: Number,
             default: 0
+        },
+        analysis: {
+            type: mongoose.Schema.Types.Mixed,
+            default: null
         }
     },
     {
