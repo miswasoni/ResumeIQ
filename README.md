@@ -121,7 +121,7 @@ ResumeIQ/
 ### 1. Clone the Repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone GITHUB_REPOSITORY_URL
 ```
 
 Navigate into the project:
@@ -174,7 +174,7 @@ npm install
 Create a frontend environment file:
 
 ```env
-VITE_API_URL=YOUR_BACKEND_API_URL
+VITE_API_URL=BACKEND_API_URL
 ```
 
 Use the actual API base URL expected by the frontend configuration.
@@ -214,20 +214,7 @@ Never commit actual `.env` files to GitHub.
 
 ---
 
-## 📸 Screenshots
 
-Screenshots of the application will be added as frontend development progresses.
-
-| Page | Preview |
-|---|---|
-| Login | Coming Soon |
-| Registration | Coming Soon |
-| Dashboard | Coming Soon |
-| Resume Upload | Coming Soon |
-| AI Analysis | Coming Soon |
-| User Profile | Coming Soon |
-
----
 
 ## 🔮 Future Enhancements
 
@@ -256,17 +243,13 @@ ResumeIQ aims to:
 
 ## 👨‍💻 Author
 
-**Developer:** Your Name
+**Developer:** Miswa
 
-**GitHub:** [Your GitHub Profile](YOUR_GITHUB_PROFILE_URL)
-
----
-
-## 📄 License
-
-A license has not yet been specified for this project.
+**GitHub:** https://github.com/miswasoni
 
 ---
+
+
 
 ⭐ If you find ResumeIQ interesting, consider giving the repository a star!
 
